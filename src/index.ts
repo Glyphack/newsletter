@@ -19,6 +19,7 @@ interface SentPost {
 	id: number;
 	link: string;
 	sent_to_owner: number;
+	sent_to_subscribers: number;
 }
 
 interface Subscriber {
@@ -66,16 +67,19 @@ export default {
 
 		for (const item of rss.channel.items) {
 			const selectQuery = 'SELECT id, sent_to_owner FROM sent_posts WHERE link = ?';
-			const results = await env.DB.prepare(selectQuery).bind(item.link).first<SentPost>();
-			if (results) {
-				if (results.sent_to_owner === 1) {
+			const already_seen = await env.DB.prepare(selectQuery).bind(item.link).first<SentPost>();
+			if (already_seen) {
+				if (already_seen.sent_to_subscribers === 1) return;
+				if (already_seen.sent_to_owner === 1) {
 					await sendItem(item, env, false);
 					return;
 				}
+
 				await env.DB.prepare('UPDATE sent_posts SET sent_to_owner = 1 WHERE link = ?').bind(item.link).run();
 				sendItem(item, env, true);
 				return;
 			}
+
 			await env.DB.prepare('INSERT INTO sent_posts (link, sent_to_owner) VALUES (?, 0)').bind(item.link).run();
 			await sendEmail(
 				env.owner_email,
