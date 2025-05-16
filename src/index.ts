@@ -68,26 +68,25 @@ export default {
 		for (const item of rss.channel.items) {
 			const selectQuery = 'SELECT id, sent_to_owner FROM sent_posts WHERE link = ?';
 			const already_seen = await env.DB.prepare(selectQuery).bind(item.link).first<SentPost>();
-			if (already_seen) {
-				if (already_seen.sent_to_subscribers === 1) return;
-				if (already_seen.sent_to_owner === 1) {
-					await sendItem(item, env, false);
-					return;
-				}
-
+			if (already_seen === null) {
+				await env.DB.prepare('INSERT INTO sent_posts (link, sent_to_owner) VALUES (?, 0)').bind(item.link).run();
+				await sendEmail(
+					env.owner_email,
+					item.title,
+					`<h1>${item.title}</h1>${item.description || ''}<p><a href="${item.link}">Read more</a></p>`,
+					env,
+				);
 				await env.DB.prepare('UPDATE sent_posts SET sent_to_owner = 1 WHERE link = ?').bind(item.link).run();
-				sendItem(item, env, true);
-				return;
+				continue;
 			}
+			if (already_seen.sent_to_subscribers === 1) return;
+			if (already_seen.sent_to_owner === 1) {
+				await sendItem(item, env, false);
+				continue;
+			}
+			await env.DB.prepare('UPDATE sent_posts SET sent_to_owner = 1, sent_to_subscribers = 1 WHERE link = ?').bind(item.link).run();
 
-			await env.DB.prepare('INSERT INTO sent_posts (link, sent_to_owner) VALUES (?, 0)').bind(item.link).run();
-			await sendEmail(
-				env.owner_email,
-				item.title,
-				`<h1>${item.title}</h1>${item.description || ''}<p><a href="${item.link}">Read more</a></p>`,
-				env,
-			);
-			await env.DB.prepare('UPDATE sent_posts SET sent_to_owner = 1 WHERE link = ?').bind(item.link).run();
+			sendItem(item, env, true);
 		}
 	},
 } satisfies ExportedHandler<Env>;
