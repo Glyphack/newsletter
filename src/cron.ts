@@ -25,9 +25,6 @@ export async function sendEmail(to: string, subject: string, body: string, env: 
 }
 
 export async function sendItem(item: Item, env: Env, only_owner: boolean): Promise<void> {
-	const { results } = await env.DB.prepare('SELECT email FROM subscribers').all();
-	if (!results) return;
-
 	const subject = item.title;
 	const body = `<h1>${item.title}</h1>${item.description || ''}<p><a href="${item.link}">Read more</a></p>`;
 
@@ -38,6 +35,9 @@ export async function sendItem(item: Item, env: Env, only_owner: boolean): Promi
 		await sendEmail(to, subject, body, env);
 		return;
 	}
+
+	const { results } = await env.DB.prepare('SELECT email FROM subscribers').all();
+	if (!results) return;
 
 	for (const row of results as { email: string }[]) {
 		const to = row.email;

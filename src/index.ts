@@ -80,13 +80,14 @@ export default {
 				continue;
 			}
 			if (already_seen.sent_to_subscribers === 1) return;
+			// first send the post to owner then to subs
 			if (already_seen.sent_to_owner === 1) {
 				await sendItem(item, env, false);
+				await env.DB.prepare('UPDATE sent_posts SET sent_to_subscribers = 1 WHERE link = ?').bind(item.link).run();
 				continue;
 			}
-			await env.DB.prepare('UPDATE sent_posts SET sent_to_owner = 1, sent_to_subscribers = 1 WHERE link = ?').bind(item.link).run();
-
 			sendItem(item, env, true);
+			await env.DB.prepare('UPDATE sent_posts SET sent_to_owner = 1 WHERE link = ?').bind(item.link).run();
 		}
 	},
 } satisfies ExportedHandler<Env>;
