@@ -11,7 +11,7 @@ export async function sendEmail(to: string, subject: string, body: string, env: 
 			html: body,
 		};
 		// const { data, error } = await resend.emails.send(postBody);
-		console.log('Sending email', postBody);
+		console.log(`Sending email "${subject}" to ${to}`);
 		const error = null;
 		if (error) {
 			console.error('Resend error:', error);
