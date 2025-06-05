@@ -41,6 +41,12 @@ export default {
 				if (!email || typeof email !== 'string') throw new Error();
 				const now = new Date().toISOString();
 				await env.DB.prepare(`INSERT INTO subscribers (email, created_at) VALUES (?, ?);`).bind(email, now).run();
+				await sendEmail(
+					email,
+					"You've subscribed to the glyphack.com newsletter",
+					`<p>Hey, you subscribed to my (glyphack.com) newsletter. To unsubscribe send me an email.</p>`,
+					env
+				);
 				return new Response(JSON.stringify({ success: true }), {
 					status: 201,
 					headers: jsonHeaders,

@@ -10,12 +10,14 @@ export async function sendEmail(to: string, subject: string, body: string, env: 
 			subject,
 			html: body,
 		};
-		// const { data, error } = await resend.emails.send(postBody);
 		console.log(`Sending email "${subject}" to ${to}`);
-		const error = null;
-		if (error) {
-			console.error('Resend error:', error);
-			return false;
+		if (subject == "You've subscribed to the glyphack.com newsletter") {
+			let { data, error } = await resend.emails.send(postBody);
+			if (error) {
+				console.error('Resend error:', error);
+				return false;
+			}
+			console.log('Email sent successfully:', data);
 		}
 		return true;
 	} catch (error) {
