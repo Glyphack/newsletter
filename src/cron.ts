@@ -3,12 +3,24 @@ import { Item } from './rssParser';
 
 export async function sendBroadcastEmail(env: Env, subject: string, html: string): Promise<void> {
 	const resend = new Resend(env.resend_api_key);
-	await resend.broadcasts.create({
-		audienceId: 'dummy',
+	const create_resp = await resend.broadcasts.create({
+		name: subject,
+		audienceId: env.audience_id,
 		from: env.email_from,
 		subject,
 		html,
 	});
+	if (create_resp.error) {
+		throw new Error(`Failed to create broadcast for ${subject}: ${JSON.stringify(create_resp.error)}`);
+	}
+	const broadcast_id = create_resp.data?.id;
+	if (broadcast_id == undefined) {
+		throw new Error('Broadcast ID was undefined after creation');
+	}
+	const send_resp = await resend.broadcasts.send(broadcast_id);
+	if (send_resp.error) {
+		throw new Error(`Failed to send broadcast for ${broadcast_id}: ${JSON.stringify(send_resp.error)}`);
+	}
 }
 
 export type EmailPayload = {
@@ -18,59 +30,36 @@ export type EmailPayload = {
 	html: string;
 };
 
-export async function sendBatchEmail(batch: EmailPayload[], env: Env): Promise<boolean> {
+export async function sendBatchEmail(batch: EmailPayload[], env: Env): Promise<void> {
 	if (batch.length === 0) {
 		console.log('sendBatchEmail: No emails to send.');
-		return true;
+		return;
 	}
 	console.log(`sendBatchEmail: Sending batch of ${batch.length} emails.`);
-	try {
-		const resend = new Resend(env.resend_api_key);
-		const { data, error } = await resend.batch.send(batch);
-		if (error) {
-			console.error('Resend batch error:', error);
-			return false;
-		}
-		console.log('Batch email sent successfully:', data);
-		return true;
-	} catch (error) {
-		console.error('Error sending batch email:', error);
-		return false;
+	const resend = new Resend(env.resend_api_key);
+	const { data, error } = await resend.batch.send(batch);
+	if (error) {
+		throw new Error(`Failed to send batch email: ${JSON.stringify(error)}`);
 	}
+	console.log('Batch email sent successfully:', data);
 }
 
 export async function sendItem(item: Item, env: Env, only_owner: boolean): Promise<void> {
 	const subject = item.title;
 	const body = `<h1>${item.title}</h1>${item.description || ''}<p><a href="${item.link}">Read more</a></p>`;
 
-	let recipients: string[] = [];
-
 	if (only_owner) {
-		recipients.push(env.owner_email);
-	} else {
-		const { results } = await env.DB.prepare('SELECT email FROM subscribers').all<{ email: string }>();
-		if (results) {
-			recipients = results.map((row) => row.email);
-		}
-	}
+		const recipients = [env.owner_email];
+		const batch = recipients.map((to) => ({
+			from: env.email_from,
+			to: [to],
+			subject,
+			html: body,
+		}));
 
-	if (recipients.length === 0) {
-		console.log(`sendItem: No recipients for post "${item.title}".`);
-		return;
-	}
-
-	const batch = recipients.map((to) => ({
-		from: env.email_from,
-		to: [to],
-		subject,
-		html: body,
-	}));
-
-	const success = await sendBatchEmail(batch, env);
-
-	if (success) {
+		await sendBatchEmail(batch, env);
 		console.log(`sendItem: Sent post "${item.title}" to ${recipients.length} recipients.`);
 	} else {
-		console.error(`sendItem: Failed to send post "${item.title}" to ${recipients.length} recipients.`);
+		await sendBroadcastEmail(env, subject, body);
 	}
 }
