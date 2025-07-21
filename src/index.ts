@@ -1,4 +1,4 @@
-import { sendItem, sendEmail } from './cron';
+import { sendItem, sendBatchEmail } from './cron';
 import { parseRss } from './rssParser';
 import { z } from 'zod';
 
@@ -41,11 +41,16 @@ export default {
 				if (!email || typeof email !== 'string') throw new Error();
 				const now = new Date().toISOString();
 				await env.DB.prepare(`INSERT INTO subscribers (email, created_at) VALUES (?, ?);`).bind(email, now).run();
-				await sendEmail(
-					email,
-					"You've subscribed to the glyphack.com newsletter",
-					`<p>Hey, you subscribed to my (glyphack.com) newsletter. To unsubscribe send me an email.</p>`,
-					env
+				await sendBatchEmail(
+					[
+						{
+							from: env.email_from,
+							to: [email],
+							subject: "You've subscribed to the glyphack.com newsletter",
+							html: `<p>Hey, you subscribed to my (glyphack.com) newsletter. To unsubscribe send me an email.</p>`,
+						},
+					],
+					env,
 				);
 				return new Response(JSON.stringify({ success: true }), {
 					status: 201,
@@ -70,21 +75,24 @@ export default {
 		const response = await fetch(RSS_URL);
 		const xml = await response.text();
 		const rss = parseRss(xml);
+		const selectQuery = 'SELECT id, link, sent_to_owner, sent_to_subscribers FROM sent_posts';
+		const current_posts = await env.DB.prepare(selectQuery).all<SentPost>();
 
 		for (const item of rss.channel.items) {
-			const selectQuery = 'SELECT id, sent_to_owner, sent_to_subscribers FROM sent_posts WHERE link = ?';
-			const already_seen = await env.DB.prepare(selectQuery).bind(item.link).first<SentPost>();
+			console.log(`processing ${item.link}`);
+			const already_seen = current_posts.results.find((current_post) => {
+				return current_post.link == item.link;
+			});
 			// First send to owner
-			if (already_seen === null) {
-				await env.DB.prepare('INSERT INTO sent_posts (link, sent_to_owner) VALUES (?, 0)').bind(item.link).run();
-				sendItem(item, env, true);
-				await env.DB.prepare('UPDATE sent_posts SET sent_to_owner = 1 WHERE link = ?').bind(item.link).run();
+			if (already_seen === undefined) {
+				console.log('sending post to owner');
+				await sendItem(item, env, true);
+				await env.DB.prepare('INSERT INTO sent_posts (link, sent_to_owner, sent_to_subscribers) VALUES (?, 1, 0)').bind(item.link).run();
 				continue;
 			}
 			// Already sent
-			if (already_seen.sent_to_subscribers === 1) continue;
-			// Send to subscribers
-			if (already_seen.sent_to_owner === 1) {
+			if (already_seen.sent_to_subscribers === 0) {
+				console.log('sending post to subscribers');
 				await sendItem(item, env, false);
 				await env.DB.prepare('UPDATE sent_posts SET sent_to_subscribers = 1 WHERE link = ?').bind(item.link).run();
 				continue;
