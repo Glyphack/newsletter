@@ -16,6 +16,7 @@ const subscribeBody = z.object({
 
 const RSS_URL = 'https://glyphack.com/index.xml';
 
+// DB Models
 interface SentPost {
 	id: number;
 	link: string;
@@ -34,20 +35,7 @@ async function handleSubscribe(request: Request, env: Env): Promise<Response> {
 	if (!email || typeof email !== 'string') throw new Error('Invalid email provided');
 	const now = new Date().toISOString();
 	try {
-		await Promise.all([
-			env.DB.prepare(`INSERT INTO subscribers (email, created_at) VALUES (?, ?);`).bind(email, now).run(),
-			sendBatchEmail(
-				[
-					{
-						from: env.email_from,
-						to: [email],
-						subject: "You've subscribed to the glyphack.com newsletter",
-						html: `<p>Hey, you subscribed to my (glyphack.com) newsletter. To unsubscribe send me an email.</p>`,
-					},
-				],
-				env,
-			),
-		]);
+		await Promise.all([env.DB.prepare(`INSERT INTO subscribers (email, created_at) VALUES (?, ?);`).bind(email, now).run()]);
 	} catch (err: any) {
 		if (err && err.message.includes('UNIQUE constraint failed')) {
 			return new Response(JSON.stringify({ success: true, error: 'Email already subscribed' }), {

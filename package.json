@@ -13,14 +13,14 @@
     "dev:scheduled": "npx wrangler dev --test-scheduled"
   },
   "devDependencies": {
-    "@cloudflare/vitest-pool-workers": "^0.8.19",
-    "typescript": "^5.5.2",
-    "vitest": "~3.0.7",
-    "wrangler": "^4.13.2"
+    "@cloudflare/vitest-pool-workers": "^0.8.71",
+    "typescript": "^5.9.3",
+    "vitest": "~3.0.9",
+    "wrangler": "^4.56.0"
   },
   "dependencies": {
-    "fast-xml-parser": "^5.2.3",
-    "resend": "^4.5.1",
-    "zod": "^3.24.4"
+    "fast-xml-parser": "^5.3.3",
+    "resend": "^4.8.0",
+    "zod": "^3.25.76"
   }
 }
