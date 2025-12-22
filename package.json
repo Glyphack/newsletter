@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "fast-xml-parser": "^5.3.3",
-    "resend": "^4.8.0",
+    "resend": "^6.6.0",
     "zod": "^3.25.76"
   }
 }

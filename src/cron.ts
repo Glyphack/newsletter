@@ -44,9 +44,17 @@ export async function sendBatchEmail(batch: EmailPayload[], env: Env): Promise<v
 	console.log('Batch email sent successfully:', data);
 }
 
+function buildEmailBody(item: Item, includeUnsubscribe: boolean, baseUrl: string): string {
+	const content = `<h1>${item.title}</h1>${item.description || ''}<p><a href="${item.link}">Read more</a></p>`;
+	const unsubscribeSection = includeUnsubscribe
+		? `<hr><p><small>If you want to unsubscribe, <a href="${baseUrl}/unsubscribe?email={email}">click here</a>.</small></p>`
+		: '';
+	return content + unsubscribeSection;
+}
+
 export async function sendItem(item: Item, env: Env, only_owner: boolean): Promise<void> {
 	const subject = item.title;
-	const body = `<h1>${item.title}</h1>${item.description || ''}<p><a href="${item.link}">Read more</a></p>`;
+	const baseUrl = env.WORKER_URL || 'http://localhost';
 
 	if (only_owner) {
 		const recipients = [env.owner_email];
@@ -54,12 +62,13 @@ export async function sendItem(item: Item, env: Env, only_owner: boolean): Promi
 			from: env.email_from,
 			to: [to],
 			subject,
-			html: body,
+			html: buildEmailBody(item, false, baseUrl),
 		}));
 
 		await sendBatchEmail(batch, env);
 		console.log(`sendItem: Sent post "${item.title}" to ${recipients.length} recipients.`);
 	} else {
+		const body = buildEmailBody(item, true, baseUrl);
 		await sendBroadcastEmail(env, subject, body);
 	}
 }

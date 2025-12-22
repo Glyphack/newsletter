@@ -55,6 +55,15 @@ async function handleSubscribe(request: Request, env: Env): Promise<Response> {
 	if (response.error) {
 		throw new Error(`resend.contacts.create failed for ${email} ${JSON.stringify(response.error)}`);
 	}
+
+	const { error: segmentError } = await resend.contacts.segments.add({
+		email,
+		segmentId: env.audience_id,
+	});
+	if (segmentError) {
+		throw new Error(`Failed to add contact to segment: ${JSON.stringify(segmentError)}`);
+	}
+
 	return new Response(JSON.stringify({ success: true }), {
 		status: 201,
 		headers: jsonHeaders,
@@ -62,7 +71,8 @@ async function handleSubscribe(request: Request, env: Env): Promise<Response> {
 }
 
 async function handleUnsubscribe(request: Request, env: Env): Promise<Response> {
-	const { email } = subscribeBody.parse(await request.json());
+	const url = new URL(request.url);
+	const email = url.searchParams.get('email');
 	if (!email || typeof email !== 'string') throw new Error('Invalid email provided');
 
 	await env.DB.prepare(`DELETE FROM subscribers WHERE email = ?;`).bind(email).run();
@@ -74,9 +84,9 @@ async function handleUnsubscribe(request: Request, env: Env): Promise<Response> 
 	if (response.error) {
 		throw new Error(`Failed to remove contact from Resend: ${JSON.stringify(response.error)}`);
 	}
-	return new Response(JSON.stringify({ success: true }), {
+	return new Response('Unsubscribed successfully.', {
 		status: 200,
-		headers: jsonHeaders,
+		headers: { 'Content-Type': 'text/plain' },
 	});
 }
 
@@ -127,14 +137,14 @@ export default {
 				});
 			}
 		}
-		if (url.pathname === '/unsubscribe' && request.method === 'POST') {
+		if (url.pathname === '/unsubscribe' && request.method === 'GET') {
 			try {
 				return await handleUnsubscribe(request, env);
 			} catch (err: any) {
 				console.error('Error in handleUnsubscribe:', err);
-				return new Response(JSON.stringify({ error: 'Internal server error' }), {
+				return new Response('Error processing unsubscribe.', {
 					status: 500,
-					headers: jsonHeaders,
+					headers: { 'Content-Type': 'text/plain' },
 				});
 			}
 		}
