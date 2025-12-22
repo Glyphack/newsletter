@@ -28,14 +28,16 @@ interface Subscriber {
 	id: number;
 	email: string;
 	created_at: string;
+	ip_address?: string;
 }
 
 async function handleSubscribe(request: Request, env: Env): Promise<Response> {
 	const { email } = subscribeBody.parse(await request.json());
 	if (!email || typeof email !== 'string') throw new Error('Invalid email provided');
 	const now = new Date().toISOString();
+	const ipAddress = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || 'unknown';
 	try {
-		await Promise.all([env.DB.prepare(`INSERT INTO subscribers (email, created_at) VALUES (?, ?);`).bind(email, now).run()]);
+		await Promise.all([env.DB.prepare(`INSERT INTO subscribers (email, created_at, ip_address) VALUES (?, ?, ?);`).bind(email, now, ipAddress).run()]);
 	} catch (err: any) {
 		if (err && err.message.includes('UNIQUE constraint failed')) {
 			return new Response(JSON.stringify({ success: true, error: 'Email already subscribed' }), {
