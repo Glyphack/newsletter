@@ -47,7 +47,7 @@ export async function sendBatchEmail(batch: EmailPayload[], env: Env): Promise<v
 function buildEmailBody(item: Item, includeUnsubscribe: boolean, baseUrl: string): string {
 	const content = `<h1>${item.title}</h1>${item.description || ''}<p><a href="${item.link}">Read more</a></p>`;
 	const unsubscribeSection = includeUnsubscribe
-		? `<hr><p><small>If you want to unsubscribe, <a href="${baseUrl}/unsubscribe?email={email}">click here</a>.</small></p>`
+		? `<hr><p><small>If you want to unsubscribe, <a href="${baseUrl}/unsubscribe?email={{{EMAIL}}}">click here</a>.</small></p>`
 		: '';
 	return content + unsubscribeSection;
 }
