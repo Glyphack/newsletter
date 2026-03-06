@@ -8,6 +8,7 @@ declare namespace Cloudflare {
 		owner_email: string;
 		email_from: string;
 		audience_id: string;
+		WORKER_URL: string;
 		DB: D1Database;
 	}
 }

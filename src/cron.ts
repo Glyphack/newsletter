@@ -54,7 +54,8 @@ function buildEmailBody(item: Item, includeUnsubscribe: boolean, baseUrl: string
 
 export async function sendItem(item: Item, env: Env, only_owner: boolean): Promise<void> {
 	const subject = item.title;
-	const baseUrl = env.WORKER_URL || 'http://localhost';
+	if (!env.WORKER_URL) throw new Error('WORKER_URL is not configured');
+	const baseUrl = env.WORKER_URL;
 
 	if (only_owner) {
 		const recipients = [env.owner_email];
