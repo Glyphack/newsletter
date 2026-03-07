@@ -9,6 +9,7 @@ declare namespace Cloudflare {
 		email_from: string;
 		audience_id: string;
 		WORKER_URL: string;
+		test_password?: string;
 		DB: D1Database;
 	}
 }

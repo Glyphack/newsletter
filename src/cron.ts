@@ -63,7 +63,7 @@ export async function sendItem(item: Item, env: Env, only_owner: boolean): Promi
 			from: env.email_from,
 			to: [to],
 			subject,
-			html: buildEmailBody(item, false, baseUrl),
+			html: buildEmailBody(item, true, baseUrl),
 		}));
 
 		await sendBatchEmail(batch, env);

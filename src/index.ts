@@ -92,6 +92,31 @@ async function handleUnsubscribe(request: Request, env: Env): Promise<Response> 
 	});
 }
 
+async function handleTest(request: Request, env: Env): Promise<Response> {
+	if (!env.test_password) {
+		return new Response('Not Found', { status: 404 });
+	}
+	const url = new URL(request.url);
+	const password = url.searchParams.get('password');
+	if (!password || password !== env.test_password) {
+		return new Response('Unauthorized', { status: 401 });
+	}
+
+	const response = await fetch(RSS_URL);
+	const xml = await response.text();
+	const rss = parseRss(xml);
+	const latestItem = rss.channel.items[0];
+	if (!latestItem) {
+		return new Response('No posts found in RSS feed', { status: 404 });
+	}
+
+	await sendItem(latestItem, env, true);
+	return new Response(JSON.stringify({ success: true, post: latestItem.title }), {
+		status: 200,
+		headers: jsonHeaders,
+	});
+}
+
 async function handleScheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
 	const response = await fetch(RSS_URL);
 	const xml = await response.text();
@@ -133,6 +158,17 @@ export default {
 				return await handleSubscribe(request, env);
 			} catch (err: any) {
 				console.error('Error in handleSubscribe:', err);
+				return new Response(JSON.stringify({ error: 'Internal server error' }), {
+					status: 500,
+					headers: jsonHeaders,
+				});
+			}
+		}
+		if (url.pathname === '/test' && request.method === 'GET') {
+			try {
+				return await handleTest(request, env);
+			} catch (err: any) {
+				console.error('Error in handleTest:', err);
 				return new Response(JSON.stringify({ error: 'Internal server error' }), {
 					status: 500,
 					headers: jsonHeaders,
