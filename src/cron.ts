@@ -1,11 +1,11 @@
 import { Resend } from 'resend';
 import { Item } from './rssParser';
 
-export async function sendBroadcastEmail(env: Env, subject: string, html: string, audienceId: string): Promise<void> {
+export async function sendBroadcastEmail(env: Env, subject: string, html: string, segmentId: string): Promise<void> {
 	const resend = new Resend(env.resend_api_key);
 	const create_resp = await resend.broadcasts.create({
 		name: subject,
-		audienceId: audienceId,
+		segmentId: segmentId,
 		from: env.email_from,
 		subject,
 		html,
@@ -17,10 +17,11 @@ export async function sendBroadcastEmail(env: Env, subject: string, html: string
 	if (broadcast_id == undefined) {
 		throw new Error('Broadcast ID was undefined after creation');
 	}
-	const send_resp = await resend.broadcasts.send(broadcast_id);
-	if (send_resp.error) {
-		throw new Error(`Failed to send broadcast for ${broadcast_id}: ${JSON.stringify(send_resp.error)}`);
-	}
+	// Just create the broadcast for now
+	// const send_resp = await resend.broadcasts.send(broadcast_id);
+	// if (send_resp.error) {
+	// 	throw new Error(`Failed to send broadcast for ${broadcast_id}: ${JSON.stringify(send_resp.error)}`);
+	// }
 }
 
 export type EmailPayload = {
@@ -55,5 +56,5 @@ export async function sendToNewsletter(env: Env, item: Item): Promise<void> {
 }
 
 export async function sendToOwner(env: Env, item: Item): Promise<void> {
-	await sendBroadcastEmail(env, item.title, buildEmailBody(item), env.only_me_segment_id);
+	await sendBroadcastEmail(env, 'preview ' + item.title, buildEmailBody(item), env.only_me_segment_id);
 }
