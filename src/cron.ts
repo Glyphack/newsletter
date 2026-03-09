@@ -1,11 +1,11 @@
 import { Resend } from 'resend';
 import { Item } from './rssParser';
 
-export async function sendBroadcastEmail(env: Env, subject: string, html: string): Promise<void> {
+export async function sendBroadcastEmail(env: Env, subject: string, html: string, audienceId: string): Promise<void> {
 	const resend = new Resend(env.resend_api_key);
 	const create_resp = await resend.broadcasts.create({
 		name: subject,
-		audienceId: env.audience_id,
+		audienceId: audienceId,
 		from: env.email_from,
 		subject,
 		html,
@@ -44,32 +44,16 @@ export async function sendBatchEmail(batch: EmailPayload[], env: Env): Promise<v
 	console.log('Batch email sent successfully:', data);
 }
 
-function buildEmailBody(item: Item, includeUnsubscribe: boolean, baseUrl: string): string {
-	const content = `<h1>${item.title}</h1>${item.description || ''}<p><a href="${item.link}">Read more</a></p>`;
-	const unsubscribeSection = includeUnsubscribe
-		? `<hr><p><small>If you want to unsubscribe, <a href="${baseUrl}/unsubscribe?email={{{EMAIL}}}">click here</a>.</small></p>`
-		: '';
+export function buildEmailBody(item: Item): string {
+	const content = `<h1>${item.title}</h1><p><a href="${item.link}">Read this on the blog</a></p>${item.description || ''}`;
+	const unsubscribeSection = `<hr><p><small>If you want to unsubscribe, <a href="{{{RESEND_UNSUBSCRIBE_URL}}}">click here</a>.</small></p>`;
 	return content + unsubscribeSection;
 }
 
-export async function sendItem(item: Item, env: Env, only_owner: boolean): Promise<void> {
-	const subject = item.title;
-	if (!env.WORKER_URL) throw new Error('WORKER_URL is not configured');
-	const baseUrl = env.WORKER_URL;
+export async function sendToNewsletter(env: Env, item: Item): Promise<void> {
+	await sendBroadcastEmail(env, item.title, buildEmailBody(item), env.audience_id);
+}
 
-	if (only_owner) {
-		const recipients = [env.owner_email];
-		const batch = recipients.map((to) => ({
-			from: env.email_from,
-			to: [to],
-			subject,
-			html: buildEmailBody(item, true, baseUrl),
-		}));
-
-		await sendBatchEmail(batch, env);
-		console.log(`sendItem: Sent post "${item.title}" to ${recipients.length} recipients.`);
-	} else {
-		const body = buildEmailBody(item, true, baseUrl);
-		await sendBroadcastEmail(env, subject, body);
-	}
+export async function sendToOwner(env: Env, item: Item): Promise<void> {
+	await sendBroadcastEmail(env, item.title, buildEmailBody(item), env.only_me_segment_id);
 }

@@ -1,26 +1,26 @@
 {
-  "name": "newsletter",
-  "version": "0.0.0",
-  "private": true,
-  "scripts": {
-    "deploy": "npm run d1:apply:remote && wrangler deploy",
-    "dev": "wrangler dev",
-    "start": "wrangler dev",
-    "test": "vitest",
-    "cf-typegen": "wrangler types",
-    "d1:apply:local": "npx wrangler d1 migrations apply website --local",
-    "d1:apply:remote": "npx wrangler d1 migrations apply website --remote",
-    "dev:scheduled": "npx wrangler dev --test-scheduled"
-  },
-  "devDependencies": {
-    "@cloudflare/vitest-pool-workers": "^0.8.71",
-    "typescript": "^5.9.3",
-    "vitest": "~3.0.9",
-    "wrangler": "^4.56.0"
-  },
-  "dependencies": {
-    "fast-xml-parser": "^5.3.3",
-    "resend": "^6.6.0",
-    "zod": "^3.25.76"
-  }
+       "name": "newsletter",
+       "version": "0.0.0",
+       "private": true,
+       "scripts": {
+              "deploy": "npm run d1:apply:remote && wrangler deploy",
+              "dev": "wrangler dev",
+              "start": "wrangler dev",
+              "test": "vitest",
+              "cf-typegen": "wrangler types",
+              "d1:apply:local": "npx wrangler d1 migrations apply website --local",
+              "d1:apply:remote": "npx wrangler d1 migrations apply website --remote",
+              "dev:scheduled": "npx wrangler dev --test-scheduled"
+       },
+       "devDependencies": {
+              "@cloudflare/vitest-pool-workers": "^0.12.20",
+              "typescript": "^5.9.3",
+              "vitest": "~3.0.9",
+              "wrangler": "^4.56.0"
+       },
+       "dependencies": {
+              "fast-xml-parser": "^5.3.3",
+              "resend": "^6.9.3",
+              "zod": "^3.25.76"
+       }
 }
