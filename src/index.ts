@@ -1,4 +1,4 @@
-import { sendItem, sendBatchEmail } from './cron';
+import { sendToNewsletter, sendToOwner } from './cron';
 import { parseRss } from './rssParser';
 import { z } from 'zod';
 import { CreateContactResponse, RemoveContactsResponse, Resend } from 'resend';
@@ -13,8 +13,6 @@ const jsonHeaders = {
 const subscribeBody = z.object({
 	email: z.string().email(),
 });
-
-const RSS_URL = 'https://glyphack.com/index.xml';
 
 // DB Models
 interface SentPost {
@@ -37,7 +35,9 @@ async function handleSubscribe(request: Request, env: Env): Promise<Response> {
 	const now = new Date().toISOString();
 	const ipAddress = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || 'unknown';
 	try {
-		await Promise.all([env.DB.prepare(`INSERT INTO subscribers (email, created_at, ip_address) VALUES (?, ?, ?);`).bind(email, now, ipAddress).run()]);
+		await Promise.all([
+			env.DB.prepare(`INSERT INTO subscribers (email, created_at, ip_address) VALUES (?, ?, ?);`).bind(email, now, ipAddress).run(),
+		]);
 	} catch (err: any) {
 		if (err && err.message.includes('UNIQUE constraint failed')) {
 			return new Response(JSON.stringify({ success: true, error: 'Email already subscribed' }), {
@@ -92,6 +92,12 @@ async function handleUnsubscribe(request: Request, env: Env): Promise<Response> 
 	});
 }
 
+async function fetchRssItems(env: Env) {
+	const response = await fetch(env.rss_url);
+	const xml = await response.text();
+	return parseRss(xml).channel.items;
+}
+
 async function handleTest(request: Request, env: Env): Promise<Response> {
 	if (!env.test_password) {
 		return new Response('Not Found', { status: 404 });
@@ -102,15 +108,13 @@ async function handleTest(request: Request, env: Env): Promise<Response> {
 		return new Response('Unauthorized', { status: 401 });
 	}
 
-	const response = await fetch(RSS_URL);
-	const xml = await response.text();
-	const rss = parseRss(xml);
-	const latestItem = rss.channel.items[0];
+	const items = await fetchRssItems(env);
+	const latestItem = items[0];
 	if (!latestItem) {
 		return new Response('No posts found in RSS feed', { status: 404 });
 	}
 
-	await sendItem(latestItem, env, true);
+	await sendToOwner(env, latestItem);
 	return new Response(JSON.stringify({ success: true, post: latestItem.title }), {
 		status: 200,
 		headers: jsonHeaders,
@@ -118,13 +122,11 @@ async function handleTest(request: Request, env: Env): Promise<Response> {
 }
 
 async function handleScheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
-	const response = await fetch(RSS_URL);
-	const xml = await response.text();
-	const rss = parseRss(xml);
+	const items = await fetchRssItems(env);
 	const selectQuery = 'SELECT id, link, sent_to_owner, sent_to_subscribers FROM sent_posts';
 	const current_posts = await env.DB.prepare(selectQuery).all<SentPost>();
 
-	for (const item of rss.channel.items) {
+	for (const item of items) {
 		console.log(`processing ${item.link}`);
 		const already_seen = current_posts.results.find((current_post) => {
 			return current_post.link == item.link;
@@ -132,14 +134,14 @@ async function handleScheduled(controller: ScheduledController, env: Env, ctx: E
 		// First send to owner
 		if (already_seen === undefined) {
 			console.log('sending post to owner');
-			await sendItem(item, env, true);
+			await sendToOwner(env, item);
 			await env.DB.prepare('INSERT INTO sent_posts (link, sent_to_owner, sent_to_subscribers) VALUES (?, 1, 0)').bind(item.link).run();
 			continue;
 		}
 		// Already sent
 		if (already_seen.sent_to_subscribers === 0) {
 			console.log('sending post to subscribers');
-			await sendItem(item, env, false);
+			await sendToNewsletter(env, item);
 			await env.DB.prepare('UPDATE sent_posts SET sent_to_subscribers = 1 WHERE link = ?').bind(item.link).run();
 			continue;
 		}
