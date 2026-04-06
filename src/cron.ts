@@ -17,11 +17,10 @@ export async function sendBroadcastEmail(env: Env, subject: string, html: string
 	if (broadcast_id == undefined) {
 		throw new Error('Broadcast ID was undefined after creation');
 	}
-	// Just create the broadcast for now
-	// const send_resp = await resend.broadcasts.send(broadcast_id);
-	// if (send_resp.error) {
-	// 	throw new Error(`Failed to send broadcast for ${broadcast_id}: ${JSON.stringify(send_resp.error)}`);
-	// }
+	const send_resp = await resend.broadcasts.send(broadcast_id);
+	if (send_resp.error) {
+		throw new Error(`Failed to send broadcast for ${broadcast_id}: ${JSON.stringify(send_resp.error)}`);
+	}
 }
 
 export function buildEmailBody(item: Item): string {
