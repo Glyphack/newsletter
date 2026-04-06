@@ -17,32 +17,10 @@ export async function sendBroadcastEmail(env: Env, subject: string, html: string
 	if (broadcast_id == undefined) {
 		throw new Error('Broadcast ID was undefined after creation');
 	}
-	// Just create the broadcast for now
-	// const send_resp = await resend.broadcasts.send(broadcast_id);
-	// if (send_resp.error) {
-	// 	throw new Error(`Failed to send broadcast for ${broadcast_id}: ${JSON.stringify(send_resp.error)}`);
-	// }
-}
-
-export type EmailPayload = {
-	from: string;
-	to: string[];
-	subject: string;
-	html: string;
-};
-
-export async function sendBatchEmail(batch: EmailPayload[], env: Env): Promise<void> {
-	if (batch.length === 0) {
-		console.log('sendBatchEmail: No emails to send.');
-		return;
+	const send_resp = await resend.broadcasts.send(broadcast_id);
+	if (send_resp.error) {
+		throw new Error(`Failed to send broadcast for ${broadcast_id}: ${JSON.stringify(send_resp.error)}`);
 	}
-	console.log(`sendBatchEmail: Sending batch of ${batch.length} emails.`);
-	const resend = new Resend(env.resend_api_key);
-	const { data, error } = await resend.batch.send(batch);
-	if (error) {
-		throw new Error(`Failed to send batch email: ${JSON.stringify(error)}`);
-	}
-	console.log('Batch email sent successfully:', data);
 }
 
 export function buildEmailBody(item: Item): string {
